@@ -11,9 +11,12 @@ class RegistrationScreen extends StatefulWidget {
 }
 
 class _RegistrationScreenState extends State<RegistrationScreen> {
+  // --- ส่วนที่เพิ่ม/แก้ไข: ตัวควบคุมการกรอกข้อมูล ---
+  final TextEditingController _studentIdCtrl = TextEditingController(); // รหัสนักศึกษา
   final TextEditingController _nameCtrl = TextEditingController();
   final TextEditingController _emailCtrl = TextEditingController();
   final TextEditingController _phoneCtrl = TextEditingController();
+  final TextEditingController _deptCtrl = TextEditingController(); // คณะ
 
   XFile? _image;
   Uint8List? _imageBytes;
@@ -32,22 +35,31 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
   }
 
   Future saveData() async {
-    if (_imageBytes == null) return;
+    // ตรวจสอบความพร้อมของข้อมูลก่อนส่ง
+    if (_imageBytes == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("กรุณาเลือกรูปภาพ")));
+      return;
+    }
+
     setState(() {
       _isLoading = true;
     });
 
     try {
-      // 🟢 ระบุ IP พร้อม Port 8080 ให้ตรงกับ XAMPP
-      String baseUrl = "http://127.0.0.1:8080";
+      // ปรับ Base URL ให้ตรงกับเครื่องคุณ (127.0.0.1 สำหรับ Web หรือ 10.0.2.2 สำหรับ Emulator)
+      String baseUrl = kIsWeb ? "http://127.0.0.1" : "http://10.0.2.2";
       var uri = Uri.parse(
         "$baseUrl/flutter_student_registastion/php.api/insert_user.php",
       );
 
       var request = http.MultipartRequest('POST', uri);
+
+      // --- ส่วนที่เพิ่ม: ส่งค่ารหัสนักศึกษาและคณะไปยัง PHP ---
+      request.fields['student_id'] = _studentIdCtrl.text;
       request.fields['name'] = _nameCtrl.text;
       request.fields['email'] = _emailCtrl.text;
       request.fields['phone'] = _phoneCtrl.text;
+      request.fields['department'] = _deptCtrl.text;
 
       request.files.add(
         http.MultipartFile.fromBytes(
@@ -99,34 +111,66 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               ),
             ),
             SizedBox(height: 20),
+            
+            // --- ส่วนที่เพิ่ม: TextField รหัสนักศึกษา ---
+            TextField(
+              controller: _studentIdCtrl,
+              decoration: InputDecoration(
+                labelText: "รหัสนักศึกษา",
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.badge),
+              ),
+            ),
+            SizedBox(height: 10),
+
             TextField(
               controller: _nameCtrl,
               decoration: InputDecoration(
                 labelText: "ชื่อ-นามสกุล",
                 border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.person),
               ),
             ),
             SizedBox(height: 10),
+
             TextField(
               controller: _emailCtrl,
               decoration: InputDecoration(
                 labelText: "อีเมล",
                 border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.email),
               ),
             ),
             SizedBox(height: 10),
+
             TextField(
               controller: _phoneCtrl,
               decoration: InputDecoration(
                 labelText: "เบอร์โทรศัพท์",
                 border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.phone),
+              ),
+            ),
+            SizedBox(height: 10),
+
+            // --- ส่วนที่เพิ่ม: TextField คณะ ---
+            TextField(
+              controller: _deptCtrl,
+              decoration: InputDecoration(
+                labelText: "คณะ",
+                border: OutlineInputBorder(),
+                prefixIcon: Icon(Icons.school),
               ),
             ),
             SizedBox(height: 20),
+
             _isLoading
                 ? CircularProgressIndicator()
                 : ElevatedButton(
                     onPressed: saveData,
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: Size(double.infinity, 50),
+                    ),
                     child: Text("บันทึกข้อมูล"),
                   ),
           ],

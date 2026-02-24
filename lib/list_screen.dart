@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart'; // สำหรับเช็ค kIsWeb
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'registration_screen.dart';
@@ -10,12 +10,14 @@ class ListScreen extends StatefulWidget {
 }
 
 class _ListScreenState extends State<ListScreen> {
-  // ฟังก์ชันสำหรับดึงข้อมูลจาก API
+  // ฟังก์ชันสำหรับกำหนด Base URL
+  String getBaseUrl() {
+    // หากรันบน Chrome ให้ใช้ localhost | หากรันบน Android Emulator ให้ใช้ 10.0.2.2
+    return kIsWeb ? "http://localhost" : "http://10.0.2.2";
+  }
+
   Future<List> getStudents() async {
-    // กำหนด URL ให้ตรงกับ Port 8080 ของ XAMPP ในเครื่องคุณ
-    String baseUrl = kIsWeb ? "http://127.0.0.1:8080" : "http://10.0.2.2:8080";
-    var url = Uri.parse("$baseUrl/flutter_student_registastion/php.api/get_users.php");
-    
+    var url = Uri.parse("${getBaseUrl()}/flutter_student_registastion/php.api/get_users.php");
     try {
       var response = await http.get(url);
       if (response.statusCode == 200) {
@@ -27,6 +29,20 @@ class _ListScreenState extends State<ListScreen> {
     return [];
   }
 
+  Future<void> deleteStudent(String id) async {
+    var url = Uri.parse("${getBaseUrl()}/flutter_student_registastion/php.api/delete_user.php");
+    try {
+      var response = await http.post(url, body: {'id': id});
+      var data = json.decode(response.body);
+      if (data['status'] == 'success') {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("ลบข้อมูลสำเร็จ")));
+        setState(() {}); 
+      }
+    } catch (e) {
+      print("Delete error: $e");
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -36,38 +52,23 @@ class _ListScreenState extends State<ListScreen> {
         actions: [
           IconButton(
             icon: Icon(Icons.person_add),
-            onPressed: () {
-              Navigator.pushReplacement(
-                context, 
-                MaterialPageRoute(builder: (context) => RegistrationScreen())
-              );
-            },
+            onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (context) => RegistrationScreen())),
           )
         ],
       ),
       body: FutureBuilder<List>(
         future: getStudents(),
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return Center(child: CircularProgressIndicator());
-          }
-          
-          if (snapshot.hasError) {
-            return Center(child: Text("เกิดข้อผิดพลาด: ${snapshot.error}"));
-          }
-
-          if (!snapshot.hasData || snapshot.data!.isEmpty) {
-            return Center(child: Text("ยังไม่มีข้อมูลนักเรียน"));
-          }
+          if (snapshot.connectionState == ConnectionState.waiting) return Center(child: CircularProgressIndicator());
+          if (!snapshot.hasData || snapshot.data!.isEmpty) return Center(child: Text("ยังไม่มีข้อมูลนักเรียน"));
 
           return ListView.builder(
             itemCount: snapshot.data!.length,
             itemBuilder: (context, index) {
               var student = snapshot.data![index];
               
-              // กำหนด Path รูปภาพให้ตรงกับโฟลเดอร์ uploads ใน XAMPP
-              String baseUrl = kIsWeb ? "http://127.0.0.1:8080" : "http://10.0.2.2:8080";
-              String imageUrl = "$baseUrl/flutter_student_registastion/php.api/uploads/${student['photo']}";
+              // 🔴 Path รูปภาพสำคัญมาก (ตรวจสอบให้ตรงกับรูปที่ 18)
+              String imageUrl = "${getBaseUrl()}/flutter_student_registastion/php.api/uploads/${student['image']}";
 
               return Card(
                 margin: EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -75,17 +76,28 @@ class _ListScreenState extends State<ListScreen> {
                 child: ListTile(
                   leading: CircleAvatar(
                     radius: 30,
-                    backgroundColor: Colors.grey[300],
-                    backgroundImage: NetworkImage(imageUrl),
-                    // ถ้าโหลดรูปไม่ได้ให้โชว์ Icon แทน
-                    onBackgroundImageError: (exception, stackTrace) => Icon(Icons.person),
+                    backgroundColor: Colors.grey[200],
+                    // ใช้ Image.network เพื่อความเสถียรในการโหลดผ่าน Web
+                    child: ClipOval(
+                      child: Image.network(
+                        imageUrl,
+                        fit: BoxFit.cover,
+                        width: 60,
+                        height: 60,
+                        errorBuilder: (context, error, stackTrace) => Icon(Icons.person, size: 30),
+                      ),
+                    ),
                   ),
                   title: Text(
-                    student['name'] ?? 'ไม่มีชื่อ',
+                    "${student['student_id'] ?? 'N/A'} - ${student['name'] ?? 'ไม่มีชื่อ'}",
                     style: TextStyle(fontWeight: FontWeight.bold),
                   ),
                   subtitle: Text(
-                    "อีเมล: ${student['email']}\nโทร: ${student['phone']}",
+                    "คณะ: ${student['department'] ?? '-'}\nอีเมล: ${student['email']}\nโทร: ${student['phone']}",
+                  ),
+                  trailing: IconButton(
+                    icon: Icon(Icons.delete, color: Colors.red),
+                    onPressed: () => _showDeleteDialog(student['id'].toString()),
                   ),
                   isThreeLine: true,
                 ),
@@ -94,12 +106,22 @@ class _ListScreenState extends State<ListScreen> {
           );
         },
       ),
-      // ปุ่มกดเพื่อ Refresh ข้อมูล
-      floatingActionButton: FloatingActionButton(
-        child: Icon(Icons.refresh),
-        onPressed: () {
-          setState(() {});
-        },
+    );
+  }
+
+  void _showDeleteDialog(String id) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text("ยืนยันการลบ"),
+        content: Text("คุณแน่ใจหรือไม่ว่าต้องการลบข้อมูลนี้?"),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text("ยกเลิก")),
+          TextButton(
+            onPressed: () { Navigator.pop(context); deleteStudent(id); },
+            child: Text("ลบ", style: TextStyle(color: Colors.red)),
+          ),
+        ],
       ),
     );
   }

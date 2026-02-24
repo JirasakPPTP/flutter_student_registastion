@@ -2,47 +2,32 @@
 header("Access-Control-Allow-Origin: *");
 header("Access-Control-Allow-Headers: Origin, X-Requested-With, Content-Type, Accept");
 header("Access-Control-Allow-Methods: POST, GET, OPTIONS");
-
-if ($_SERVER['REQUEST_METHOD'] == 'OPTIONS') {
-    http_response_code(200);
-    exit();
-}
-
-include 'db_connect.php'; // ไฟล์นี้ต้องอยู่ในโฟลเดอร์เดียวกัน
-
-$response = array();
+include 'db_connect.php';
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    // รับค่าจาก Flutter
+    $student_id = $_POST['student_id'] ?? '';
     $name = $_POST['name'] ?? '';
     $email = $_POST['email'] ?? '';
     $phone = $_POST['phone'] ?? '';
+    $department = $_POST['department'] ?? '';
 
     $target_dir = "uploads/";
-    if (!file_exists($target_dir)) {
-        mkdir($target_dir, 0777, true);
-    }
-
     if (isset($_FILES['image'])) {
         $image_name = time() . "_" . basename($_FILES["image"]["name"]);
         $target_file = $target_dir . $image_name;
 
         if (move_uploaded_file($_FILES["image"]["tmp_name"], $target_file)) {
-            $sql = "INSERT INTO students (name, email, phone, photo) VALUES ('$name', '$email', '$phone', '$image_name')";
+            // บันทึกข้อมูลลงในคอลัมน์ที่เพิ่มใหม่
+            $sql = "INSERT INTO users (student_id, name, email, phone, department, image) 
+                    VALUES ('$student_id', '$name', '$email', '$phone', '$department', '$image_name')";
+            
             if ($conn->query($sql) === TRUE) {
-                $response['status'] = 'success';
-                $response['message'] = "บันทึกสำเร็จ";
+                echo json_encode(["status" => "success"]);
             } else {
-                $response['status'] = 'error';
-                $response['message'] = "Database Error: " . $conn->error;
+                echo json_encode(["status" => "error", "message" => $conn->error]);
             }
-        } else {
-            $response['status'] = 'error';
-            $response['message'] = "Upload Failed";
         }
-    } else {
-        $response['status'] = 'error';
-        $response['message'] = "ไม่พบรูปภาพ";
     }
 }
-echo json_encode($response);
 ?>

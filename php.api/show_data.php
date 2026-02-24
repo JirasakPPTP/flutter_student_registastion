@@ -1,5 +1,5 @@
 <?php
-include "condb.php";
+include "db_connect.php";
 
 try {
 

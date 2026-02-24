@@ -2,12 +2,12 @@
 $servername = "localhost";
 $username = "root";
 $password = ""; 
-$dbname = "shop"; // ต้องเป็นชื่อฐานข้อมูล 'shop' ตามรูป
+$dbname = "shop"; // ชื่อฐานข้อมูลของคุณ
 
 $conn = new mysqli($servername, $username, $password, $dbname);
 $conn->set_charset("utf8");
 
 if ($conn->connect_error) {
-    die("Connection failed: " . $conn->connect_error);
+    die(json_encode(["error" => "Connection failed"]));
 }
 ?>
